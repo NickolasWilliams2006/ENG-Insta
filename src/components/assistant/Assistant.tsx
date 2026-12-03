@@ -8,6 +8,7 @@ import { ArrowUp, FileText, Loader2, MessageSquarePlus, Square, Trash2, Sparkles
 import { api, tzOffset } from "@/lib/client/api";
 import { RichText } from "@/components/ui/RichText";
 import { timeAgo } from "@/lib/format";
+import { toPlainText } from "@/lib/plain-text";
 
 type Mode = "ask" | "hint" | "explain" | "plan";
 interface Citation {
@@ -264,7 +265,7 @@ export function Assistant({ courses }: { courses: { id: string; name: string; em
                                 <span className="truncate">{c.documentTitle}</span>
                                 <span className="shrink-0 text-fg-subtle">· {c.locator}</span>
                               </span>
-                              <span className="mt-1 line-clamp-2 block text-fg-muted">{c.excerpt}</span>
+                              <span className="mt-1 line-clamp-2 block text-fg-muted">{toPlainText(c.excerpt)}</span>
                             </Link>
                           ))}
                         </div>

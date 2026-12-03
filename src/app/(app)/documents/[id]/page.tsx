@@ -7,6 +7,26 @@ import { requireUser } from "@/lib/auth/session";
 import { getSections } from "@/lib/services/generation";
 import { DOC_KIND_LABELS, type DocKind } from "@/lib/posts/schema";
 import { ScrollToSection, DeleteDocument } from "@/components/study/DocumentActions";
+import { TeX } from "@/components/ui/TeX";
+
+/** Section text as written; lines that are a single "$$…$$" equation render as math. */
+function SectionText({ text }: { text: string }) {
+  const blocks: { math: boolean; text: string }[] = [];
+  for (const line of text.split("\n")) {
+    const m = line.trim().match(/^\$\$(.+)\$\$$/);
+    const last = blocks[blocks.length - 1];
+    if (m) blocks.push({ math: true, text: m[1] });
+    else if (last && !last.math) last.text += "\n" + line;
+    else blocks.push({ math: false, text: line });
+  }
+  return (
+    <div className="text-[14px] leading-relaxed">
+      {blocks.map((b, i) =>
+        b.math ? <TeX key={i} tex={b.text} className="my-2" /> : <p key={i} className="whitespace-pre-wrap">{b.text}</p>,
+      )}
+    </div>
+  );
+}
 
 export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ at?: string }> }) {
   const user = await requireUser();
@@ -69,7 +89,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
               <span className="text-xs font-bold text-brand">{s.locator}</span>
               {s.heading && <span className="text-sm font-bold">{s.heading}</span>}
             </div>
-            <p className="whitespace-pre-wrap text-[14px] leading-relaxed">{s.text}</p>
+            <SectionText text={s.text} />
           </section>
         ))}
       </div>

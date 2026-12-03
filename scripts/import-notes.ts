@@ -242,7 +242,7 @@ async function main() {
         continue;
       }
       const jobId = createGenerationJob(user.id, id, engine);
-      await runGenerationJob(jobId, { maxItems: 45 });
+      await runGenerationJob(jobId);
       const job = db.select().from(schema.generationJobs).where(eq(schema.generationJobs.id, jobId)).get()!;
       drafted += job.itemCount ?? 0;
       console.log(`${tag}: ${doc.sectionCount} sections → ${job.itemCount ?? 0} drafts${job.status === "failed" ? ` (${job.error})` : ""}`);

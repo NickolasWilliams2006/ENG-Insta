@@ -34,7 +34,11 @@ function braceGroup(s: string, i: number): [string, number] | null {
   return null;
 }
 
-const wrap = (x: string) => (/^[\w.α-ωΑ-Ω⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿ₀-₉]+$/.test(x) ? x : `(${x})`);
+const FUNCTIONS = /^(sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|ln|log|exp|lim|max|min|det)$/;
+// Relations and binary operators read better with spaces around them.
+const SPACED = new Set(["times", "cdot", "pm", "mp", "approx", "neq", "ne", "leq", "le", "geq", "ge", "to", "rightarrow", "Rightarrow", "leftarrow", "propto", "equiv", "in", "sim", "parallel"]);
+
+const wrap = (x: string) => (/^[\w.α-ωΑ-Ω⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿ₀-₉]+$/.test(x) || /^√\([^()]*\)$/.test(x) ? x : `(${x})`);
 
 /** Converts a LaTeX math fragment to readable Unicode text. */
 export function latexToPlain(tex: string): string {
@@ -51,7 +55,8 @@ export function latexToPlain(tex: string): string {
     const m = /\\sqrt\s*/.exec(s)!;
     const g = braceGroup(s, m.index + m[0].length);
     if (!g) break;
-    s = s.slice(0, m.index) + `√${wrap(latexToPlain(g[0]))}` + s.slice(g[1]);
+    const inner = latexToPlain(g[0]);
+    s = s.slice(0, m.index) + (inner.length > 1 ? `√(${inner})` : `√${inner}`) + s.slice(g[1]);
   }
   s = s
     .replace(/\\(?:text|mathrm|mathbf|mathit|operatorname|vec|hat|bar|overline|boldsymbol)\s*\{([^{}]*)\}/g, "$1")
@@ -59,17 +64,33 @@ export function latexToPlain(tex: string): string {
     .replace(/\\left|\\right|\\big|\\Big|\\displaystyle/g, "")
     .replace(/\\[,;:! ]|~/g, " ")
     .replace(/\\%/g, "%")
-    .replace(/\\([A-Za-z]+)/g, (all, name: string) => GREEK[name] ?? SYMBOLS[name] ?? (/^(sin|cos|tan|sec|csc|cot|ln|log|exp|lim|max|min|det)$/.test(name) ? name : ""));
+    // Σ/Π/∫ with limits: "\sum_{n=1}^{\infty}" → "Σ(n=1 to ∞)"
+    .replace(/\\(sum|prod|int)\s*_\{([^{}]*)\}\s*\^\{?([^{}\s]*)\}?/g, (_, op: string, lo: string, hi: string) => `${SYMBOLS[op]}(${lo} to ${hi}) `)
+    // A command swallows the one space that terminated it ("\omega t" → "ωt"); function names and
+    // binary operators get their own spacing back below.
+    .replace(/\\([A-Za-z]+)(?: (?=[A-Za-z]))?/g, (all, name: string) => {
+      if (FUNCTIONS.test(name)) return ` ${name} `;
+      if (GREEK[name]) return GREEK[name];
+      if (SYMBOLS[name]) return SPACED.has(name) ? ` ${SYMBOLS[name]} ` : SYMBOLS[name];
+      return "";
+    });
   // superscripts / subscripts
   s = s.replace(/\^\{([^{}]*)\}|\^(\S)/g, (_, g: string | undefined, c: string | undefined) => {
     const v = g ?? c ?? "";
-    return mapAll(v, SUP) ?? `^${wrap(v)}`;
+    return mapAll(v, SUP) ?? (v.length > 1 ? `^(${v})` : `^${v}`);
   });
   s = s.replace(/_\{([^{}]*)\}|_([A-Za-z0-9])/g, (_, g: string | undefined, c: string | undefined) => {
     const v = g ?? c ?? "";
     return mapAll(v, SUB) ?? `_${v}`;
   });
-  return s.replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
+  return s
+    .replace(/[{}]/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/\b(sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|ln|log|exp|lim|max|min|det)\s+\(/g, "$1(")
+    .replace(/\(\s+/g, "(")
+    .replace(/\s+\)/g, ")")
+    .replace(/\s+([,;])/g, "$1")
+    .trim();
 }
 
 /** Markdown + inline/display math → one line of plain text. Blanks ("____") are kept. */

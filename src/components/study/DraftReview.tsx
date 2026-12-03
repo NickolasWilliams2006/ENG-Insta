@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/Toast";
 import { PostCard } from "@/components/post/PostCard";
 import { PostEditor } from "@/components/post/PostEditor";
 import type { PostView } from "@/lib/posts/view-types";
+import { toPlainText } from "@/lib/plain-text";
 
 interface Job {
   id: string;
@@ -256,7 +257,7 @@ export function DraftReview({ jobId, documentTitle, documentId, instructor, topi
                 )}
                 {p.source?.excerpt && (
                   <blockquote className="mx-4 mt-2 border-l-2 border-line pl-3 text-xs text-fg-muted sm:mx-0">
-                    <span className="font-semibold">{p.source.locator}:</span> “{p.source.excerpt}”
+                    <span className="font-semibold">{p.source.locator}:</span> “{toPlainText(p.source.excerpt)}”
                   </blockquote>
                 )}
               </div>

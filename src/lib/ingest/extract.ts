@@ -204,8 +204,91 @@ async function extractDocx(data: Buffer): Promise<ExtractionResult> {
 }
 
 // ---------------------------------------------------------------------- Plain text
+/** Splits a LaTeX display block into its equations at top-level \qquad / \quad separators. */
+export function splitLatexEquations(tex: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (let i = 0; i < tex.length; i++) {
+    const ch = tex[i];
+    if (ch === "{") depth++;
+    else if (ch === "}") depth = Math.max(0, depth - 1);
+    if (depth === 0 && tex.startsWith("\\qquad", i)) {
+      parts.push(cur);
+      cur = "";
+      i += 5;
+      continue;
+    }
+    if (depth === 0 && tex.startsWith("\\quad", i) && !/[a-zA-Z]/.test(tex[i + 5] ?? "")) {
+      parts.push(cur);
+      cur = "";
+      i += 4;
+      continue;
+    }
+    cur += ch;
+  }
+  parts.push(cur);
+  return parts.map((p) => p.trim().replace(/^[,;]\s*/, "").replace(/[,;.]\s*$/, "").trim()).filter(Boolean);
+}
+
+function splitTableRow(line: string): string[] {
+  const t = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  return t.split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, "|").trim());
+}
+
+/**
+ * Turns Markdown structure into lines the generators read well, without changing any wording:
+ * list items become "• " bullets, two-column table rows become "term: meaning", wider rows are
+ * joined with " | ", each display-math block becomes one "$$…$$" line per equation, and
+ * bold/code markers are dropped.
+ */
+export function normalizeMarkdown(md: string): string {
+  const lines = md.split("\n");
+  const out: string[] = [];
+  const isRow = (l: string | undefined) => !!l && /^\s*\|.*\|\s*$/.test(l);
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i];
+    const t = line.trim();
+    if (/^```/.test(t)) continue;
+    const single = t.match(/^\$\$(.+)\$\$$/);
+    if (single) {
+      for (const eq of splitLatexEquations(single[1])) out.push(`$$${eq}$$`);
+      continue;
+    }
+    if (t.startsWith("$$")) {
+      const buf = [t.slice(2)];
+      while (++i < lines.length && !lines[i].trim().endsWith("$$")) buf.push(lines[i].trim());
+      if (i < lines.length) buf.push(lines[i].trim().replace(/\$\$$/, ""));
+      for (const eq of splitLatexEquations(buf.join(" ").trim())) out.push(`$$${eq}$$`);
+      continue;
+    }
+    if (isRow(line)) {
+      const rows: string[][] = [];
+      while (isRow(lines[i])) rows.push(splitTableRow(lines[i++]));
+      i--;
+      const isSep = (r: string[]) => r.every((c) => c === "" || /^:?-{3,}:?$/.test(c));
+      const body = rows.length >= 2 && isSep(rows[1]) ? rows.slice(2) : rows.filter((r) => !isSep(r));
+      for (const cells of body) {
+        if (cells.every((c) => !c)) continue;
+        out.push(cells.length === 2 && cells[0] && cells[1] ? `${cells[0]}: ${cells[1]}` : cells.filter(Boolean).join(" | "));
+      }
+      out.push("");
+      continue;
+    }
+    line = line
+      .replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "• ")
+      .replace(/\*\*(.+?)\*\*/g, "$1")
+      .replace(/__(.+?)__/g, "$1")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/<br\s*\/?>/gi, " ")
+      .replace(/^\*([^*]+)\*$/, "$1");
+    out.push(line);
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
 export function extractPlainText(raw: string): ExtractionResult {
-  const text = cleanText(raw);
+  const text = normalizeMarkdown(cleanText(raw));
   if (!text) throw new ExtractionError("The file is empty.");
   const blocks = text.split(/\n(?=#{1,3} )/);
   const sections: ExtractedSection[] = [];

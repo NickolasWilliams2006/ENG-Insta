@@ -12,7 +12,7 @@ export const maxDuration = 800;
 const body = z.object({
   engine: z.enum(["auto", "claude", "offline"]).default("auto"),
   focus: z.string().max(300).optional(),
-  maxItems: z.number().int().min(5).max(80).default(45),
+  maxItems: z.number().int().min(5).max(80).optional(), // default scales with document length
 });
 
 type Ctx = { params: Promise<{ id: string }> };

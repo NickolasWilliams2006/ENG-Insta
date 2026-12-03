@@ -47,8 +47,9 @@ export function courseFor(relPath: string, rootName: string, override?: string):
 /** Document type from the file and folder names (defaults to notes). */
 export function kindFor(relPath: string): DocKind {
   const s = relPath.toLowerCase().replace(/[_-]+/g, " ");
-  if (/\b(midterm|final|exam|quiz|practice test)\b/.test(s)) return "practice_exam";
+  // Study guides first: "Exam Study Guide" is a study guide, not an exam.
   if (/\b(study guide|review sheet|review|formula sheet|cheat sheet)\b/.test(s)) return "study_guide";
+  if (/\b(midterm|final|exam|quiz|practice test)\b/.test(s)) return "practice_exam";
   if (/\b(hw|homework|assignment|problem set|pset|ps)\s?\d*\b/.test(s)) return "homework";
   if (/\b(lecture|lec|slides?)\s?\d*\b/.test(s)) return "lecture";
   if (/\b(textbook|chapter|ch)\s?\d*\b/.test(s)) return "textbook";

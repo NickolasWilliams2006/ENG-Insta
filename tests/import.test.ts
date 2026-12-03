@@ -29,6 +29,7 @@ describe("bulk import: document type", () => {
     expect(kindFor("hw_7_graded.pdf")).toBe("homework");
     expect(kindFor("Midterm 2 practice.pdf")).toBe("practice_exam");
     expect(kindFor("Chapters 4-8 study guide.docx")).toBe("study_guide");
+    expect(kindFor("AOE 2054 Exam Study Guide Chapters 4-8.md")).toBe("study_guide");
     expect(kindFor("my notes.docx")).toBe("notes");
   });
   it("treats instructor material as non-public", () => {

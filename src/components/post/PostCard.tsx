@@ -41,6 +41,7 @@ import { useDwell } from "./useDwell";
 import { CommentsSheet } from "./CommentsSheet";
 import { ShareSheet } from "./ShareSheet";
 import type { AnswerResult } from "./types";
+import { toPlainText } from "@/lib/plain-text";
 
 const REASON_ICON: Record<ReasonKind, React.ComponentType<{ className?: string }>> = {
   review: Clock,
@@ -300,7 +301,7 @@ export function SourceChip({ source }: { source: NonNullable<PostView["source"]>
   const chip = (
     <span
       className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-fg-muted hover:text-fg"
-      title={source.excerpt ? `"${source.excerpt}"` : undefined}
+      title={source.excerpt ? `"${toPlainText(source.excerpt)}"` : undefined}
     >
       <FileText className="h-3 w-3 shrink-0" />
       <span className="truncate">{label}</span>

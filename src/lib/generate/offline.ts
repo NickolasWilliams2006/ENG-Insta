@@ -34,6 +34,7 @@ interface Equation {
   context: string; // lead-in words or a nearby line explaining it ("" if none)
   section: SourceSection;
   sentence: string;
+  latex?: boolean; // already written in LaTeX (a "$$…$$" line), so it is rendered as-is
 }
 
 const DEF_PATTERNS: RegExp[] = [
@@ -43,8 +44,13 @@ const DEF_PATTERNS: RegExp[] = [
 ];
 
 const BAD_TERMS = /^(this|that|it|there|these|those|here|which|what|they|we|you|he|she|one|each|example|note|figure|slide|page|answer|solution|step|so|thus|then|now|also|but|and|all|both|today|next|stress|have|remember|recall|show|ask|demo|tell|make|let|use|common|mnemonic|worked|units|plug|see|try|compare|emphasize|point out|its|their|his|her|our|your|for|in|on|at|if|when|because)\b/i;
+// Step labels ("Convert the answer back: …", "Set ω = 0: …") are instructions, not terms.
+const IMPERATIVE = /^(convert|set|check|solve|find|replace|assume|add|subtract|multiply|divide|put|type|pick|read|rework|confirm|copy|run|evaluate|keep|zero|flip|draw|write|compute|calculate|apply|identify|sample|choose|start|go|open|click|enter|record|measure)\b/i;
+// Question and exercise labels ("Q1 resonance", "HW 5", "Example 3") aren't concepts.
+const LABEL = /^(q|hw|ch|chapter|lecture|lec|example|exam|problem|part|step)\s*\d/i;
 // Relational phrases ("direction of travel", "distance between crests") make poor flashcard terms.
-const RELATIONAL = /\b(of|between|in|on|at|for|to|from|with|by)\b/i;
+const RELATIONAL = /\b(of|between|in|on|at|for|to|from|with|by|across|through|into|over|under|per)\b/i;
+const QUANTIFIER = /^(any|every|some|most|many|few|other|another|such)\b/i;
 
 /** Instructor speaker notes are commentary ("Stress that…", "Demo: …"), not source facts for definitions. */
 function bodyText(section: SourceSection): string {
@@ -56,7 +62,8 @@ function sentences(text: string): string[] {
     .replace(/^•\s*/gm, "")
     .split(/(?<=[.!?])\s+(?=[A-Z(])|\n+/)
     .map((s) => s.replace(/^Speaker notes:\s*/i, "").trim())
-    .filter((s) => s.length >= 15 && s.length <= 320);
+    .filter((s) => s.length >= 15 && s.length <= 320)
+    .filter((s) => !/^\$\$.*\$\$$/.test(s) && !s.includes(" | ")); // equations and wide table rows aren't prose
 }
 
 function isEquationLike(line: string): boolean {
@@ -83,8 +90,9 @@ export function findDefinitions(sections: SourceSection[]): Definition[] {
         const link = m[2].trim();
         const definition = stripPunct(m[3]);
         const words = term.split(/\s+/).length;
-        if (words > (pi === 2 ? 4 : 5) || BAD_TERMS.test(term) || /\d{3,}/.test(term) || term.length < 3) continue;
-        if (RELATIONAL.test(term) && !/['’]s\b/.test(term)) continue; // keep "Faraday's law", drop "direction of travel"
+        if (words > (pi === 2 ? 4 : 5) || BAD_TERMS.test(term) || IMPERATIVE.test(term) || LABEL.test(term) || QUANTIFIER.test(term) || /\d{3,}/.test(term) || term.length < 3) continue;
+        if (RELATIONAL.test(term) && !/['’]s\b/.test(term)) continue;
+        if (pi === 2 && /\b(is|are|was|were|has|have|had|gives?|means|becomes?|must|can|will|should|does|do)\b/i.test(term)) continue; // keep "Faraday's law", drop "direction of travel"
         if (/^(and|or)\b|\band\b/i.test(term) && words <= 3 && term.length < 8) continue; // "E and B"
         if (definition.split(/\s+/).length < 4) continue;
         const key = term.toLowerCase();
@@ -165,6 +173,28 @@ export function extractEquation(segment: string): { equation: string; lhs: strin
   return { equation, lhs, lead };
 }
 
+/**
+ * A worked number ("Z_L = j377 Ω", "(10.61 + j10.61) + (14.49 + j3.88) = 25.10 + j14.49") is an answer,
+ * not a relation worth memorizing.
+ */
+export function isComputedValue(equation: string): boolean {
+  const pieces = equation.split(/,\s+(?=[A-Za-zα-ωΑ-Ω][\w()α-ωΑ-Ω]*\s*=)/);
+  if (pieces.length > 1) return pieces.some((p) => isComputedValue(p));
+  const parts = equation.split("=");
+  const lhs = parts[0];
+  const rhs = parts[parts.length - 1].trim(); // the final result of a chain like "I = jωC V = 0.1786∠−91°"
+  const NUMBER = /^[−\-+]?\s*j?\s*\d[\d.,\s]*(?:[eE×x][\d\s−\-+^⁰-⁹]+)?\s*(?:[a-zA-ZΩµ°%/²³]{0,5})?\s*(?:[∠]\s*[−\-+]?\d[\d.]*\s*°?)?$/;
+  const numericSum = /^[\s()\d.,+−\-j×]+$/;
+  // "10 mH in series…", "−3 dB and the…": a number and unit, then prose — a measured value, not a formula.
+  const VALUE_THEN_PROSE =
+    /^[−\-+]?\s*j?\s*\d[\d.,]*\s*(?:[kMmµun]?(?:Ω|H|F|V|A|W|Hz|VA|VAR|dB|s)|rad\/s|°|%)\s+(?:in|at|and|the|for|so|of|on|to|is|or|as|with|when|from|which)\b/;
+  const COMPLEX = /^[−\-+]?\s*\d[\d.,]*\s*[−\-+]\s*j\s*\d[\d.,]*\s*(?:Ω|V|A)?$/; // "1.923 − j9.615"
+  return NUMBER.test(rhs) || VALUE_THEN_PROSE.test(rhs) || COMPLEX.test(rhs) || numericSum.test(lhs.trim()) || (/\d\.\d/.test(lhs) && !/[a-zA-Zα-ωΑ-Ω]{2,}/.test(lhs.replace(/\bj\d/g, "")));
+}
+
+/** Where one line holds several relations: "…; …" or "v_C = … and i_L = …". */
+const EQUATION_JOIN = /;\s+|\s+and\s+(?=[A-Za-zα-ωΑ-Ω_][\w()α-ωΑ-Ω₀-₉]*\s*=)/;
+
 export function findEquations(sections: SourceSection[]): Equation[] {
   const out: Equation[] = [];
   const seen = new Set<string>();
@@ -174,16 +204,42 @@ export function findEquations(sections: SourceSection[]): Equation[] {
       .split("\n")
       .map((l) => l.replace(/^•\s*/, "").trim())
       .filter(Boolean);
+    const isProse = (x: string) => x.length > 10 && !x.includes("=") && !x.startsWith("$$") && !x.includes(" | ");
     lines.forEach((line, i) => {
-      for (const seg of line.split(/;\s+/)) {
+      const add = (eq: Omit<Equation, "section">) => {
+        const key = eq.equation.replace(/\s+/g, "");
+        if (seen.has(key) || isComputedValue(eq.equation)) return;
+        seen.add(key);
+        out.push({ ...eq, section });
+      };
+      // Already-LaTeX display math ("$$…$$", one equation per line after normalizeMarkdown).
+      const math = line.match(/^\$\$(.+)\$\$$/);
+      if (math) {
+        const tex = math[1].trim();
+        const eqAt = tex.indexOf("=");
+        if (eqAt <= 0) return;
+        const context = [...lines.slice(0, i)].reverse().find((x) => !x.startsWith("$$"));
+        add({ equation: tex, lhs: tex.slice(0, eqAt).trim(), context: context && isProse(context) ? context.replace(/:$/, "") : "", sentence: line, latex: true });
+        return;
+      }
+      // Table rows ("label | cell | cell"): each cell on its own, the row label as context.
+      if (line.includes(" | ")) {
+        const cells = line.split(" | ");
+        const label = cells[0].includes("=") ? "" : cells[0];
+        for (const cell of cells) {
+          for (const seg of cell.split(EQUATION_JOIN)) {
+            const found = extractEquation(seg);
+            if (found) add({ equation: found.equation, lhs: found.lhs, context: found.lead.length >= 3 ? found.lead : label, sentence: line });
+          }
+        }
+        return;
+      }
+      for (const seg of line.split(EQUATION_JOIN)) {
         const found = extractEquation(seg);
         if (!found) continue;
-        const key = found.equation.replace(/\s+/g, "");
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const neighbour = [lines[i - 1] ?? "", lines[i + 1] ?? ""].map((x) => x.trim()).find((x) => x.length > 10 && !x.includes("="));
+        const neighbour = [lines[i - 1] ?? "", lines[i + 1] ?? ""].map((x) => x.trim()).find(isProse);
         const context = found.lead.length >= 3 ? found.lead : (neighbour ?? "");
-        out.push({ equation: found.equation, lhs: found.lhs, context, section, sentence: line });
+        add({ equation: found.equation, lhs: found.lhs, context, sentence: line });
       }
     });
   }
@@ -279,7 +335,12 @@ export function generateOffline(sections: SourceSection[], opts: GenerationOptio
   if (defs.length >= 3) {
     defs.forEach((d, i) => {
       if (i % 2 === 1) return;
-      const distractors = shuffle(defs.filter((o) => o !== d), i + 7).slice(0, 3);
+      // Distractors from nearby sections are plausible; terms from unrelated chapters are giveaways.
+      const near = defs
+        .filter((o) => o !== d && normalizeTitle(o.term) !== normalizeTitle(d.term))
+        .sort((a, b) => Math.abs(a.section.ordinal - d.section.ordinal) - Math.abs(b.section.ordinal - d.section.ordinal))
+        .slice(0, 6);
+      const distractors = shuffle(near, i + 7).slice(0, 3);
       const options = shuffle([d, ...distractors], i + 3);
       push({
         type: "mcq",
@@ -301,9 +362,26 @@ export function generateOffline(sections: SourceSection[], opts: GenerationOptio
     });
     const phrase = (term: string, link: string, def: string) =>
       link === ":" || link === "—" || link === "–" ? `${cap(term)}: ${def}.` : `${cap(term)} ${link} ${def}.`;
-    defs.slice(0, Math.ceil(defs.length / 2)).forEach((d, i) => {
-      const others = defs.filter((o) => o !== d && o.link === d.link);
+    const isLabel = (d: Definition) => d.link === ":" || d.link === "—" || d.link === "–";
+    const parallel = (a: Definition, b: Definition) =>
+      a.section.id === b.section.id &&
+      a.definition.length <= 60 &&
+      b.definition.length <= 60 &&
+      a.term.split(/\s+/).length <= 3 &&
+      b.term.split(/\s+/).length <= 3 &&
+      a.definition.includes("=") === b.definition.includes("=") &&
+      /^\d/.test(a.definition) === /^\d/.test(b.definition);
+    defs.filter((_, k) => k % 2 === 0).forEach((d, i) => {
+      // Swap only with a sibling definition (same phrasing, at most 2 sections away), so a false
+      // statement is a plausible mix-up rather than an obvious non-sequitur.
+      const others = defs.filter(
+        (o) => o !== d && o.link === d.link && (isLabel(d) ? parallel(d, o) : Math.abs(o.section.ordinal - d.section.ordinal) <= 2),
+      );
+      // "Label: text" lines are often unrelated bullets; without a parallel sibling (Bit / Byte / Word)
+      // a swap would be a non-sequitur and the true version alone is too easy, so skip it.
+      if (isLabel(d) && !others.length) return;
       const other = others.length ? others[(i * 3 + 1) % others.length] : null;
+      if (i % 2 === 0 && !other) return;
       const swap = i % 2 === 0 && !!other;
       push({
         type: "truefalse",
@@ -335,11 +413,19 @@ export function generateOffline(sections: SourceSection[], opts: GenerationOptio
         front: [
           `**${e.section.heading}**`,
           e.context && normalizeTitle(e.context) !== normalizeTitle(e.section.heading) ? truncate(e.context.replace(/[:.]$/, ""), 120) : "",
-          SIMPLE_LHS.test(e.lhs) ? `Write the equation for $${toLatex(e.lhs)}$.` : "Write the relation from memory.",
+          e.latex
+            ? e.lhs.length <= 16 && !/[=,]/.test(e.lhs)
+              ? `Write the equation for $${e.lhs}$.`
+              : "Write the relation from memory."
+            : SIMPLE_LHS.test(e.lhs)
+              ? `Write the equation for $${toLatex(e.lhs)}$.`
+              : "Write the relation from memory.",
         ]
           .filter(Boolean)
           .join(" — "),
-        back: `$$${toLatex(e.equation)}$$\n\n_${e.section.locator}: “${truncate(e.sentence, 160)}”_`,
+        back: e.latex
+          ? `$$${e.equation}$$\n\n_${e.section.locator}${e.context ? `: ${truncate(e.context, 160)}` : ""}_`
+          : `$$${toLatex(e.equation)}$$\n\n_${e.section.locator}: “${truncate(e.sentence, 160)}”_`,
       } satisfies FlashcardPayload,
       ...ref(e.section, e.sentence),
     });
@@ -381,10 +467,19 @@ export function generateOffline(sections: SourceSection[], opts: GenerationOptio
   });
 
   // 4) Whole-document summary carousel
-  const summarySlides = sections
+  // One prose sentence per section (tables and equations don't summarize well), spread evenly
+  // across the document so a long guide's summary isn't just its first chapter.
+  const summaryCandidates = sections
     .filter((s) => s.heading && s.text.length > 40 && normalizeTitle(s.heading) !== normalizeTitle(opts.documentTitle))
-    .slice(0, 8)
-    .map((s) => ({ title: truncate(s.heading, 70), body: truncate(sentences(bodyText(s))[0] ?? s.text, 260) }));
+    .filter((s) => !/^(sources|references|bibliography|credits|acknowledg)/i.test(s.heading))
+    .map((s) => ({ title: truncate(s.heading, 70), body: sentences(bodyText(s))[0] }))
+    .filter((x): x is { title: string; body: string } => !!x.body)
+    .map((x) => ({ title: x.title, body: truncate(x.body, 260) }));
+  const SLIDES = 8;
+  const summarySlides =
+    summaryCandidates.length <= SLIDES
+      ? summaryCandidates
+      : Array.from({ length: SLIDES }, (_, k) => summaryCandidates[Math.round((k * (summaryCandidates.length - 1)) / (SLIDES - 1))]);
   if (summarySlides.length >= 3) {
     push({
       type: "carousel",
@@ -407,8 +502,18 @@ export function generateOffline(sections: SourceSection[], opts: GenerationOptio
   }
   const max = opts.maxItems ?? 60;
   // Interleave types so a truncated list stays varied.
+  const bucketOf = (u: GeneratedItem) => (u.title.startsWith("Equation recall") ? "equation" : u.type);
+  const spread = (list: GeneratedItem[]) => {
+    const bySection = new Map<string, GeneratedItem[]>();
+    list.forEach((u) => bySection.set(u.sectionId ?? "", [...(bySection.get(u.sectionId ?? "") ?? []), u]));
+    const groups = [...bySection.values()];
+    const out: GeneratedItem[] = [];
+    for (let k = 0; out.length < list.length; k++) for (const g of groups) if (g[k]) out.push(g[k]);
+    return out;
+  };
   const byType = new Map<string, GeneratedItem[]>();
-  unique.forEach((u) => byType.set(u.type, [...(byType.get(u.type) ?? []), u]));
+  unique.forEach((u) => byType.set(bucketOf(u), [...(byType.get(bucketOf(u)) ?? []), u]));
+  for (const [k, list] of byType) byType.set(k, spread(list));
   const interleaved: GeneratedItem[] = [];
   while (interleaved.length < Math.min(max, unique.length)) {
     for (const list of byType.values()) {

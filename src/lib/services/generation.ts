@@ -113,7 +113,7 @@ export async function runGenerationJob(jobId: string, opts: { focus?: string; ma
       documentTitle: doc.title,
       courseName: course.name,
       existingTopics,
-      maxItems: opts.maxItems ?? 60,
+      maxItems: opts.maxItems ?? Math.min(80, Math.max(45, sections.length)),
       focus: opts.focus,
       onProgress: (progress: number, message: string) => setJob(jobId, { progress, message }),
     };
