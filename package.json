@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "start:prod": "npm run seed && next start",
     "seed": "tsx --conditions=react-server scripts/seed.ts",
     "validate-seed": "tsx scripts/validate-seed.ts",
     "test": "vitest run",

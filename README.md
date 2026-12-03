@@ -47,6 +47,33 @@ Copy `.env.example` to `.env.local`. **Never commit real keys.** `.env*` is git-
 | `DATABASE_PATH` | optional | Override the SQLite file location. |
 | `INSECURE_COOKIES` | local only | Set to `1` to run `next start` over plain `http://localhost` (production cookies are `Secure`). |
 
+## Deploy a test server
+
+Synapse runs as **one long-running Node server** that keeps SQLite and uploads on disk. It needs a host with a persistent volume. Serverless hosts like Vercel or Netlify won't work: their filesystem is wiped between requests. The included `Dockerfile` works on any Docker host. On first boot the container applies migrations and loads the demo data, then skips the demo data on later boots.
+
+### Railway (recommended: deploys from GitHub, keeps data)
+
+1. Go to [railway.com](https://railway.com), sign in with GitHub, choose **New Project → Deploy from GitHub repo**, and pick this repository. Railway detects the `Dockerfile` and builds it in about 3 minutes.
+2. Open the service, then **Add a volume** with mount path **`/data`**. Without a volume, every redeploy starts from fresh demo data.
+3. Under **Settings → Networking**, click **Generate Domain**. Open the URL and use **Explore the demo account**.
+4. Optional: under **Variables**, add `ANTHROPIC_API_KEY` to turn on Claude features. The service redeploys automatically.
+
+Every push to `main` redeploys. Railway gives new accounts trial credit; check its current pricing for after that.
+
+### Render (free tier, data resets)
+
+**New → Web Service**, connect the repo; Render detects the Dockerfile. The free instance works for a quick look, but it has no persistent disk: uploads and progress reset whenever it restarts or sleeps (after about 15 minutes idle; the next visit takes about a minute to wake). To keep data, use a paid instance with a **Disk** mounted at `/data`.
+
+### Your own computer or any Docker host
+
+```
+docker build -t synapse .
+docker run -p 3000:3000 -v synapse-data:/data synapse     # http://localhost:3000
+# add  -e ANTHROPIC_API_KEY=...  to enable Claude
+```
+
+Anyone with the link can sign up or use the shared demo account, so treat a test server as public. Don't upload private material to it.
+
 ### What a production deployment still needs
 
 These integrations have an interface in place but need a service and credentials you choose:
@@ -65,6 +92,7 @@ These integrations have an interface in place but need a service and credentials
 |---|---|
 | `npm run dev` | Development server |
 | `npm run build` / `npm start` | Production build and server |
+| `npm run start:prod` | Load demo data if the database is empty, then start the production server (what the Docker image runs) |
 | `npm run seed -- --reset` | Rebuild the database with demo data (deletes `data/`) |
 | `npm run validate-seed` | Validates every seed post against its payload schema |
 | `npm test` | Unit tests (Vitest): FSRS mapping, mastery, grading, recommender, offline generator, source verification, extraction |
