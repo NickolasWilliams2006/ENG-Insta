@@ -8,6 +8,7 @@
     "start": "next start",
     "start:prod": "npm run seed && next start",
     "seed": "tsx --conditions=react-server scripts/seed.ts",
+    "import": "tsx --conditions=react-server scripts/import-notes.ts",
     "validate-seed": "tsx scripts/validate-seed.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

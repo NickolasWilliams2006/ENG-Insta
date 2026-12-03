@@ -34,12 +34,15 @@ export function countdown(ts: number, now = Date.now()): { days: number; hours: 
 }
 
 export function initials(name: string): string {
-  return name
+  // Only letters and digits count: "Nick (test)" → "NT", not "N(".
+  const out = name
     .split(/\s+/)
+    .map((w) => w.match(/[\p{L}\p{N}]/u)?.[0])
     .filter(Boolean)
     .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
+    .map((c) => c!.toUpperCase())
     .join("");
+  return out || "?";
 }
 
 export function plural(n: number, word: string, pluralWord = `${word}s`) {

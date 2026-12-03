@@ -62,7 +62,7 @@ function firstLineHeading(text: string, fallback: string): string {
 // ---------------------------------------------------------------------------- PDF
 async function extractPdf(data: Buffer): Promise<ExtractionResult> {
   const { extractText, getDocumentProxy } = await import("unpdf");
-  const pdf = await getDocumentProxy(new Uint8Array(data));
+  const pdf = await getDocumentProxy(new Uint8Array(data), { verbosity: 0 }); // only text is needed; skip font warnings
   const { text } = await extractText(pdf, { mergePages: false });
   const pages = (Array.isArray(text) ? text : [text]).map((t) => cleanText(t));
   const sections = pages

@@ -47,6 +47,27 @@ Copy `.env.example` to `.env.local`. **Never commit real keys.** `.env*` is git-
 | `DATABASE_PATH` | optional | Override the SQLite file location. |
 | `INSECURE_COOKIES` | local only | Set to `1` to run `next start` over plain `http://localhost` (production cookies are `Secure`). |
 
+## Import your own notes
+
+Bring a whole folder of course material into your account at once. The files stay on your computer: they're stored privately and turned into **draft** posts that nothing publishes until you review them.
+
+1. Sign up in the app with the username you want (e.g. `nick2006`).
+2. Preview what will be imported, then import:
+
+```
+npm run import -- --user nick2006 --path "C:\Users\you\Downloads\junior 2026" --dry-run
+npm run import -- --user nick2006 --path "C:\Users\you\Downloads\junior 2026"
+```
+
+How the importer handles files:
+- **Inputs:** a folder (with subfolders), a single file, or a `.zip`.
+- **File types:** PDF, PPTX, DOCX, TXT/Markdown, plus photos of notes (needs `ANTHROPIC_API_KEY`). It names what it skips and how to convert it: old `.ppt`/`.doc`, OneNote, Keynote, HEIC.
+- **Courses** are detected from course codes in folder or file names (`AOE 2054/…`, `MATH4564_hw5.pdf`), else the top-level folder; `--course "Name"` overrides. New courses are created as private workspaces.
+- **Instructor material:** lecture slides, textbook pages and exams are marked as instructor material, so their posts can be private or shared with a study group but never made public.
+- **Re-running** skips files already imported. `--no-drafts` imports without generating posts; `--engine offline` avoids API costs even when a key is set.
+
+Review the drafts from **Create** (each document has *Review drafts*) or from the notification bell.
+
 ## Deploy a test server
 
 Synapse runs as **one long-running Node server** that keeps SQLite and uploads on disk. It needs a host with a persistent volume. Serverless hosts like Vercel or Netlify won't work: their filesystem is wiped between requests. The included `Dockerfile` works on any Docker host. On first boot the container applies migrations and loads the demo data, then skips the demo data on later boots.
@@ -92,6 +113,7 @@ These integrations have an interface in place but need a service and credentials
 |---|---|
 | `npm run dev` | Development server |
 | `npm run build` / `npm start` | Production build and server |
+| `npm run import -- --user <name> --path <folder>` | Bulk-import your own notes as private drafts (see [Import your own notes](#import-your-own-notes)) |
 | `npm run start:prod` | Load demo data if the database is empty, then start the production server (what the Docker image runs) |
 | `npm run seed -- --reset` | Rebuild the database with demo data (deletes `data/`) |
 | `npm run validate-seed` | Validates every seed post against its payload schema |
