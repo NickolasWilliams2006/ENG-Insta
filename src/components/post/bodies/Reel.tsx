@@ -8,6 +8,7 @@ import { TeX } from "@/components/ui/TeX";
 import type { BodyProps } from "../types";
 import type { ReelPayload } from "@/lib/posts/schema";
 import { toPlainText } from "@/lib/plain-text";
+import { coverBackground, coverForPost } from "@/lib/media/covers";
 
 const stripMd = (s: string) => toPlainText(s).replace(/_{3,}/g, "blank");
 
@@ -85,7 +86,14 @@ export function ReelBody({ post, payload: p, fullscreen, narrationDefault = fals
       <div
         ref={ref}
         className={clsx("relative w-full select-none overflow-hidden text-white", fullscreen ? "h-full" : "aspect-[4/5] max-h-[600px]")}
-        style={{ background: `radial-gradient(120% 80% at 20% 0%, color-mix(in srgb, ${post.course.color} 70%, #000) 0%, #07070d 75%)` }}
+        style={{
+          background: coverBackground(
+            coverForPost(post),
+            post.course.color,
+            `radial-gradient(120% 80% at 20% 0%, color-mix(in srgb, ${post.course.color} 70%, #000) 0%, #07070d 75%)`,
+            0.6,
+          ),
+        }}
         onPointerDown={() => {
           holdStart.current = Date.now();
           setUserPaused(true);

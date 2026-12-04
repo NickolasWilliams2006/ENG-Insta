@@ -16,6 +16,7 @@ import type {
   DiagramPayload,
   VideoPayload,
 } from "@/lib/posts/schema";
+import { coverBackground, coverForPost } from "@/lib/media/covers";
 
 export function gradientFor(color: string) {
   return `linear-gradient(155deg, ${color} 0%, color-mix(in srgb, ${color} 55%, #120a2a) 100%)`;
@@ -38,7 +39,10 @@ export function ConceptBody({ post, payload: p, answer, preview }: BodyProps<Con
   const revealed = !!answer.result || localReveal;
   return (
     <div>
-      <div className="flex aspect-[4/5] max-h-[560px] w-full flex-col justify-center gap-5 px-7 py-8 text-white sm:aspect-square" style={{ background: gradientFor(post.course.color) }}>
+      <div
+        className="flex aspect-[4/5] max-h-[560px] w-full flex-col justify-center gap-5 px-7 py-8 text-white sm:aspect-square"
+        style={{ background: coverBackground(coverForPost(post), post.course.color, gradientFor(post.course.color), 0.5) }}
+      >
         <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/70">{post.topic?.name ?? post.course.name}</div>
         <RichText className="text-[25px] font-extrabold leading-tight tracking-tight [&_.katex]:text-white">{p.headline}</RichText>
         <ul className="space-y-2.5">
@@ -92,7 +96,7 @@ export function EquationBody({ post, payload: p, answer, preview }: BodyProps<Eq
   const hidden = testing && !revealed;
   return (
     <div>
-      <div className="relative flex aspect-[4/3] max-h-[460px] w-full flex-col items-center justify-center gap-4 px-6 py-8 text-white" style={{ background: "radial-gradient(120% 90% at 30% 10%, #1e1b4b 0%, #0b0b17 70%)" }}>
+      <div className="relative flex aspect-[4/3] max-h-[460px] w-full flex-col items-center justify-center gap-4 px-6 py-8 text-white" style={{ background: coverBackground(coverForPost(post), "#1e1b4b", "radial-gradient(120% 90% at 30% 10%, #1e1b4b 0%, #0b0b17 70%)", 0.32) }}>
         <div className="text-center text-[12px] font-bold uppercase tracking-[0.2em] text-white/60">{p.name}</div>
         <div className={clsx("w-full text-center text-[1.6rem] transition [&_.katex]:text-white", hidden && "select-none blur-xl")} aria-hidden={hidden}>
           <TeX tex={p.latex} />

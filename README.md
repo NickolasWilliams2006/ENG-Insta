@@ -47,6 +47,14 @@ Copy `.env.example` to `.env.local`. **Never commit real keys.** `.env*` is git-
 | `DATABASE_PATH` | optional | Override the SQLite file location. |
 | `INSECURE_COOKIES` | local only | Set to `1` to run `next start` over plain `http://localhost` (production cookies are `Secure`). |
 
+## Cover art
+
+Reels, concept and equation cards, explore tiles and course pages show cover illustrations from `public/media/covers`. Covers cover eight subjects: electromagnetism, circuits, signals, calculus, differential equations, aerospace, structures and computing.
+
+- **How a cover is chosen:** matched to each post by its topic and course name (`src/lib/media/covers.ts`). Your own imported courses get matching art automatically; posts that match no subject keep the course-color gradient.
+- **Decorative only:** the images are AI-generated, contain no text or diagrams, and course pages label them "AI illustration". Every fact, equation and plot is still rendered from the post's own data.
+- **Adding more art:** drop a square `.webp` into `public/media/covers` and add its file name and keywords to `SUBJECTS`.
+
 ## Import your own notes
 
 Bring a whole folder of course material into your account at once. The files stay on your computer: they're stored privately and turned into **draft** posts that nothing publishes until you review them.

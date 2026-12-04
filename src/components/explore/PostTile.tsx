@@ -3,6 +3,7 @@ import { BookOpen, Calculator, CheckCheck, Film, GalleryHorizontal, HelpCircle, 
 import type { PostView } from "@/lib/posts/view-types";
 import { compact } from "@/lib/format";
 import { toPlainText } from "@/lib/plain-text";
+import { coverBackground, coverForPost } from "@/lib/media/covers";
 
 const TYPE_META: Record<string, { icon: React.ElementType; label: string }> = {
   concept: { icon: BookOpen, label: "Concept" },
@@ -31,13 +32,17 @@ function tileText(p: PostView): string {
 export function PostTile({ post }: { post: PostView }) {
   const meta = TYPE_META[post.type] ?? TYPE_META.concept;
   const Icon = meta.icon;
-  const dark = post.type === "reel" || post.type === "equation" || post.type === "video";
+  // Teaching formats show their cover art; questions stay on light tiles so the grid has rhythm.
+  const cover = ["reel", "concept", "equation", "carousel", "video", "mistake"].includes(post.type) ? coverForPost(post) : null;
+  const dark = !!cover || post.type === "reel" || post.type === "equation" || post.type === "video";
   return (
     <Link
       href={`/post/${post.id}`}
       className="group relative block aspect-square overflow-hidden"
       style={{
-        background: dark
+        background: cover
+          ? coverBackground(cover, post.course.color, "", 0.62)
+          : dark
           ? `radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, ${post.course.color} 65%, #000) 0%, #07070d 80%)`
           : `linear-gradient(140deg, color-mix(in srgb, ${post.course.color} 22%, var(--bg-elev)) 0%, color-mix(in srgb, ${post.course.color} 8%, var(--bg-elev)) 100%)`,
       }}

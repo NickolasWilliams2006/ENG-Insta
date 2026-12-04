@@ -8,6 +8,7 @@ import { MasteryChip } from "@/components/study/MasteryChip";
 import { EnrollButton } from "@/components/explore/EnrollButton";
 import { PostTile } from "@/components/explore/PostTile";
 import { pct, timeAgo } from "@/lib/format";
+import { coverBackground, coverForCourse } from "@/lib/media/covers";
 
 export default async function CoursePage({ params, searchParams }: { params: Promise<{ courseId: string }>; searchParams: Promise<{ topic?: string }> }) {
   const user = await requireUser();
@@ -16,6 +17,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
   const lib = getCourseLibrary(user.id, courseId, topic ?? null);
   if (!lib) notFound();
   const { course } = lib;
+  const cover = coverForCourse(course, lib.topics.map((t) => t.name));
 
   return (
     <div className="mx-auto max-w-[935px] pb-16 sm:px-4 sm:pt-8">
@@ -23,6 +25,16 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
         <Link href="/library" className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg">
           <ArrowLeft className="h-4 w-4" /> Library
         </Link>
+        {cover && (
+          <div
+            className="relative mt-3 h-32 overflow-hidden rounded-2xl sm:h-44"
+            style={{ background: coverBackground(cover, course.color, "", 0.75) }}
+            role="img"
+            aria-label="Decorative illustration"
+          >
+            <span className="absolute bottom-2 right-3 rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-semibold text-white/80">AI illustration</span>
+          </div>
+        )}
         <header className="mt-3 flex flex-wrap items-start gap-4">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-3xl" style={{ background: `color-mix(in srgb, ${course.color} 18%, transparent)` }}>
             {course.emoji}
